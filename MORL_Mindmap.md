@@ -1,0 +1,477 @@
+# A Practical Guide to Multi-Objective Reinforcement Learning and Planning (Hayes et al., 2022) — A scientific framework for understanding, modelling, solving and evaluating sequential decision-making problems involving multiple conflicting objectives.
+
+- 1. Introduction
+    - Motivation — Real-world decision-making problems frequently involve multiple conflicting objectives.
+        - Single-Objective Reinforcement Learning — Learns behaviour by optimising a scalar reward signal.
+        - Multi-Objective Reinforcement Learning (MORL) — Explicitly represents multiple objectives using vector-valued rewards.
+        - Conflicting Objectives — Improving one objective may require sacrificing another.
+        - Trade-offs — Alternative compromises between competing objectives.
+    - Limitations of A Priori Scalarisation — Combining objectives before learning may introduce fundamental limitations.
+        - Manual Reward Engineering — Finding suitable scalarisation parameters can require repeated trial and error.
+        - Stakeholder Preferences — System developers may have insufficient knowledge of the actual user's preferences.
+        - Explainability — Combining objectives into one number obscures the individual consequences of decisions.
+        - Nonlinear Utility — Linear combinations may not adequately represent complex user preferences.
+        - Changing Preferences — Previously learned policies may become unsuitable when preferences change, requiring additional learning.
+    - Purpose of the Paper — Provide a practical, utility-based guide to designing multi-objective agents.
+- 2. Motivating Examples of Modelling Complex Problems with Multi-Objective Approaches
+    - 2.1 Planning a Journey — Selecting transportation and routes while balancing conflicting travel objectives.
+        - Travel Time — Minimise journey duration.
+        - Travel Cost — Minimise transportation expenses.
+        - Comfort — Maximise travel comfort.
+        - Reliability — Maximise predictability of arrival.
+        - Changing Preferences — Different journeys may require different trade-offs.
+    - 2.2 Water Management — Control water reservoirs while balancing stakeholder requirements.
+        - Water Demand — Provide sufficient water downstream.
+        - Flood Prevention — Reduce flooding risks.
+        - Conflicting Stakeholder Interests — Different stakeholders may prefer different reservoir management policies.
+    - 2.3 Military Purchasing — Balance multiple criteria when evaluating procurement decisions.
+        - Competing Objectives — Purchasing decisions involve different performance and resource considerations.
+        - Decision Support — Present alternatives representing different compromises.
+    - 2.4 Wind Farm Control — Balance power generation and equipment lifetime.
+        - Power Production — Maximise generated electricity.
+        - Fatigue Loads — Minimise mechanical stress and accumulated damage.
+        - Wake Effects — Interactions between turbines influence overall farm performance.
+        - Alternative Control Policies — Provide operators with different power-versus-damage trade-offs.
+    - 2.5 Other Topics — Further applications of multi-objective learning and planning.
+        - Distributed Computing — Balance computational performance and resource consumption.
+        - Drug and Molecule Design — Optimise multiple molecular properties.
+        - Traffic Management — Balance competing transportation objectives.
+        - Energy Systems — Manage multiple operational objectives.
+        - Robotics — Balance task performance and additional requirements.
+        - Other Applications — Scheduling, cybersecurity, communications, manufacturing and education.
+- 3. Problem Setting
+    - Mathematical Problem Formulation — Formalise sequential decision-making using Markov decision processes.
+        - Markov Decision Process (MDP) — Mathematical model for single-objective sequential decision-making.
+            - Scalar Reward Function — Maps transitions to individual numerical rewards.
+        - Multi-Objective Markov Decision Process (MOMDP) — Extends an MDP with vector-valued rewards.
+            - State Space (S) — All possible environmental states.
+            - Action Space (A) — All available actions.
+            - Transition Function (T) — Probability of reaching a successor state after taking an action.
+            - Discount Factor (γ) — Determines the relative importance of future rewards.
+            - Initial State Distribution (μ) — Probability distribution over initial states.
+            - Vector Reward Function (R) — Provides one numerical reward component per objective.
+            - Discrete and Continuous Spaces — Determine the complexity of representing states, actions and policies.
+            - Function Approximation — Enables learning when exact enumeration is impractical.
+    - 3.1 Policies and Value Functions
+        - Policy (π) — Defines the agent's behaviour.
+            - Deterministic Policy — Selects one action for a given decision context.
+            - Stochastic Policy — Selects actions according to a probability distribution.
+            - Stationary Policy — Depends only on the current state.
+            - Non-Stationary Policy — May additionally depend on time, history or accumulated rewards.
+        - Return (G) — Discounted cumulative rewards obtained during an execution.
+            - Scalar Return — Cumulative reward in single-objective RL.
+            - Vector Return — Cumulative rewards for each objective in MORL.
+        - Value Function (V) — Expected discounted return under a policy.
+            - Scalar Value Function — Represents expected performance as one number.
+            - Vector Value Function — Represents expected performance separately for each objective.
+            - State Value Function — Expected return when starting from a particular state.
+            - Policy Value — Expected return with respect to the initial state distribution.
+        - Utility Function (u) — Maps a vector of objective values to a scalar representing user preferences.
+            - Scalarisation — Transformation of a vector into a scalar value.
+            - Linear Utility Function — Uses a weighted sum of objective values.
+            - Nonlinear Utility Function — Represents more complex relationships between objectives.
+        - Policy Ordering — Determines how policies can be compared.
+            - Total Ordering — Scalar utilities allow all policies to be compared, including ties.
+            - Partial Ordering — Vector values do not necessarily identify a unique preferred policy.
+            - Incomparable Policies — Each policy may outperform the other on different objectives.
+    - 3.2 Solution Sets
+        - Definition 1: Undominated Set (U) — Contains policies that are optimal for at least one admissible utility function.
+        - Definition 2: Coverage Set (CS) — Contains at least one optimal policy for every admissible utility function.
+            - Redundant Policies — Policies that can be removed without losing optimal utility coverage.
+            - Coverage Requirement — Preserve access to an optimal policy for every admissible preference.
+        - Definition 3: Pareto Front (PF) — Contains policies that are not Pareto-dominated.
+            - Pareto Dominance — One value vector is at least as good in every objective and strictly better in at least one.
+            - Dominated Policy — A policy for which another policy achieves an objectively superior value vector.
+            - Non-Dominated Policy — A policy that is not dominated by another feasible policy.
+            - Pareto Optimality — No objective can be improved without sacrificing another objective.
+            - Pareto Coverage Set (PCS) — Retains representative policies for all Pareto-optimal value vectors.
+        - Definition 4: Linear Utility Function — Computes the inner product of a weight vector and a policy value vector.
+            - Weight Vector (w) — Specifies the relative importance of objectives.
+            - Weighted Sum — u(V) = wᵀV.
+            - Weight Constraints — Positive weights summing to one in the paper's formal definition.
+        - Definition 5: Convex Hull (CH) — In the paper's terminology, policies that maximise a positively weighted linear sum for at least one weight vector.
+            - Supported Pareto Solutions — Pareto-optimal solutions attainable through linear scalarisation.
+            - Unsupported Pareto Solutions — Pareto-optimal solutions that are not optimal for any positive linear weighting.
+            - Limitations of Weighted Sums — Linear scalarisation cannot recover unsupported solutions on non-convex parts of the feasible front.
+        - Definition 6: Convex Coverage Set (CCS) — Contains at least one optimal policy for every admissible linear weight vector.
+            - Redundancy Reduction — Multiple policies can be omitted when other policies provide identical optimal linear utility.
+            - Linear Preference Coverage — Covers the full space of admissible linear preferences.
+        - Relationships Between Solution Sets — The appropriate solution set depends on the admissible utility functions and policy space.
+            - PF and CH — The supported policies form a subset of the Pareto-optimal policies under positive linear weights.
+            - PCS and CCS — Alternative coverage concepts for different utility-function assumptions.
+            - Stochastic Policy Mixtures — Combine existing policies probabilistically to obtain new expected value vectors.
+            - Convexification — Under SER and suitable assumptions, stochastic mixtures of deterministic stationary CCS policies can construct Pareto-optimal expected values.
+            - Computational Complexity — Larger solution sets generally require greater computational effort.
+- 4. The Utility-Based Approach
+    - Central Principle — Design multi-objective agents around the utility experienced by their users.
+    - Axiomatic Approach — Treats Pareto-front approximation as the primary optimisation target.
+    - Utility-Based Approach — Determines the required solution concept from information about the user's preferences and admissible policies.
+    - Figure 1: System Design Workflow — Connects problem assumptions, solution concepts, algorithms and policy selection.
+        - Step 1: Collect Information on User Utility — Determine what is known about preferences and utility functions.
+        - Step 2: Decide on Policy Types — Establish which deterministic, stochastic, stationary or non-stationary policies are allowed.
+        - Step 3: Derive the Solution Concept — Determine whether a single policy, CCS, PCS or another solution structure is required.
+        - Step 4: Select or Design an Algorithm — Choose an algorithm capable of obtaining the required solution.
+        - Step 5: Design the Selection Phase — Determine how users select an appropriate policy from the solution set.
+    - User Utility — The ultimate measure of whether a deployed solution satisfies the user's requirements.
+- 5. Factors Influencing the Design of Multi-Objective Systems
+    - 5.1 Scenarios Requiring a Multi-Objective Approach
+        - Scenario A: Unknown Utility Function — Learn multiple policies before the user's utility function becomes available.
+            - Learning Phase — Generate a solution set.
+            - Selection Phase — Apply the subsequently revealed utility function.
+        - Scenario B: Decision Support — Present multiple alternatives to a user whose preferences remain implicit.
+            - Learning Phase — Generate relevant trade-offs.
+            - Selection Phase — The user selects a preferred policy.
+        - Scenario C: Known Utility Function — Optimise a known utility function during learning.
+            - Single-Policy Solution — Multiple policies are not necessarily required.
+        - Scenario D: Interactive Decision Support — Learn about user preferences through interactions during training.
+            - Preference Elicitation — Ask the user for feedback or comparisons.
+            - Adaptive Learning — Refine learning according to newly obtained preference information.
+        - Scenario E: Dynamic Utility Function — Accommodate preferences that change over time.
+            - Reusable Solution Set — Select different policies without necessarily retraining.
+            - Repeated Selection and Execution — Adapt behaviour to updated preferences.
+        - Scenario F: Review and Adjust — Review learned behaviour and revise the problem specification when necessary.
+            - Policy Review — Examine whether the selected policy satisfies requirements.
+            - Objective Revision — Modify or introduce objectives when required.
+        - Figure 2: Scenario Comparison — Distinguishes learning, selection, execution and review phases.
+    - 5.2 Problem Taxonomy
+        - 5.2.1 Single versus Multiple Policies
+            - Single-Policy Problems — Seek one optimal policy for a particular utility function.
+                - Known Utility Function — Preferences are available before learning.
+                - Interactive Decision Support — Preferences are progressively identified during learning.
+            - Multi-Policy Problems — Seek a set of policies suitable for different possible preferences.
+                - Unknown Utility Function — Preferences are revealed after learning.
+                - Decision Support — Users choose from alternative solutions.
+                - Dynamic Utility Function — Preferences change over time.
+                - Review and Adjust — Learned solutions support subsequent review and revision.
+        - 5.2.2 Linear versus Monotonically Increasing Utility Functions
+            - Linear Utility Functions — Represent preferences through weighted sums.
+                - Constant Marginal Trade-offs — The relative contribution of each objective is fixed for a given weight vector.
+                - Convex Coverage Set — Sufficient to cover unknown linear preferences.
+            - General Monotonically Increasing Utility Functions — Include both linear and nonlinear preferences.
+                - Monotonicity — Improving an objective without worsening another increases utility.
+                - Nonlinear Utility Functions — Allow more complex preference structures.
+                - Pareto Coverage Set — Appropriate for general monotonic preferences when only deterministic policies are permitted.
+        - 5.2.3 Deterministic versus Stochastic Policies
+            - Deterministic Policies — Select actions without randomisation.
+                - Deterministic Stationary Policies — Depend only on the current state.
+                - Deterministic Non-Stationary Policies — May depend on additional decision context or history.
+            - Stochastic Policies — Introduce probabilistic action or policy selection.
+                - Stochastic Stationary Policies — Use state-dependent action distributions.
+                - Stochastic Non-Stationary Policies — May depend on history or other contextual information.
+                - Mixture Policies — Probabilistically select among existing policies.
+            - Table 1: Taxonomy and Corresponding Solution Sets — Relates utility functions, required policy counts and admissible policy types under the expected-value framework.
+                - Single Policy + Linear Utility — One deterministic stationary policy is sufficient.
+                - Single Policy + General Monotonic Utility + Deterministic Policies — A deterministic non-stationary policy may be required.
+                - Single Policy + General Monotonic Utility + Stochastic Policies — A mixture of deterministic stationary policies can be sufficient under SER.
+                - Multiple Policies + Linear Utility — A CCS of deterministic stationary policies is sufficient.
+                - Multiple Policies + General Monotonic Utility + Deterministic Policies — A PCS of deterministic non-stationary policies may be required.
+                - Multiple Policies + General Monotonic Utility + Stochastic Policies — A CCS of deterministic stationary policies can serve as the basis for stochastic mixtures under SER.
+    - 5.3 Scalarised Expected Returns and Expected Scalarised Returns
+        - Scalarised Expected Returns (SER) — Applies utility to the expected vector return.
+            - Mathematical Form — u(E[G]).
+            - Long-Term Perspective — Appropriate when utility is derived from average outcomes over repeated executions.
+            - Expected Value Vectors — Form the basis of the solution-set definitions in Section 3.2.
+        - Expected Scalarised Returns (ESR) — Computes the expected utility of individual vector returns.
+            - Mathematical Form — E[u(G)].
+            - Individual Outcome Perspective — Appropriate when utility depends on the outcome of each execution.
+            - Return Distributions — May matter beyond expected value vectors.
+        - SER versus ESR — The order of scalarisation and expectation can change the optimal policy.
+            - Linear Utility — SER and ESR are equivalent.
+            - Nonlinear Utility — SER and ESR generally differ.
+            - Bellman Equation Limitations — Nonlinear utility can invalidate standard additive-return assumptions.
+            - Research Challenge — The paper identifies coverage-set formulation for ESR as an open research problem.
+- 6. The Relationship with Other Problems
+    - 6.1 Partially Observable MDPs
+        - Partially Observable Markov Decision Process (POMDP) — Decision-making when the complete environmental state is not directly observable.
+        - Belief State — Probability distribution over possible states.
+        - Multi-Objective POMDP — Combines partial observability with multiple objectives.
+        - Relationship to MOMDP Planning — Certain solution representations and value-iteration techniques have mathematical similarities.
+    - 6.2 Multi-Objective as Multi-Agent Problems
+        - Multiple Objectives — Several criteria considered by a decision-maker.
+        - Multiple Agents — Several decision-makers with potentially different interests.
+        - Distinction — An objective is not necessarily equivalent to an agent.
+        - Altruistic Agents — Agents may explicitly consider other agents' utilities as objectives.
+        - Fairness — Balance the outcomes experienced by different stakeholders.
+            - Lorenz Vector — Represents cumulative sums of increasingly ordered objective values.
+            - Lorenz Dominance — Applies dominance to Lorenz vectors.
+            - Lorenz Optimal Set — A solution set incorporating a fairness-related ordering.
+    - 6.3 Multi- and Auxiliary Task RL
+        - Multi-Task Reinforcement Learning — Learns behaviour for multiple tasks.
+        - Auxiliary Tasks — Provide additional learning signals.
+        - Universal Value Function Approximators (UVFA) — Condition value functions on goals or tasks.
+        - Successor Features — Separate expected feature accumulation from reward weights to support transfer.
+        - Relationship to MORL — These approaches share representations and knowledge across tasks or preferences.
+    - 6.4 Human-Aligned Agents
+        - Human Alignment — Ensure that agent behaviour reflects human requirements.
+        - Safety — Consider harmful outcomes separately from task performance.
+        - Explainability — Explain decisions through individual reward components and objective trade-offs.
+        - Fairness — Avoid unacceptable disadvantages for particular stakeholders.
+        - Ethical and Legal Requirements — Incorporate additional human requirements into decision-making.
+- 7. Survey of Multi-Objective Reinforcement Learning and Planning Algorithms
+    - Algorithm Selection — Choose an algorithm according to the required solution concept and problem properties.
+    - Planning versus Reinforcement Learning — Planning uses an available environmental model, while reinforcement learning acquires knowledge through experience.
+    - 7.1 Multi-Objective Planning Algorithms
+        - Dynamic Programming — Computes solutions using an environmental model.
+            - White and Kim — Extend dynamic programming to compute Pareto-optimal policies.
+            - CON-MODP — Uses consistency operations to obtain stationary policies.
+        - Multi-Objective Looping AO\* (MOLAO\*) — Addresses planning difficulties arising from stochastic transitions and global objective trade-offs.
+        - Convex Hull Value Iteration (CHVI) — Stores convex-hull representations of future objective values.
+            - Solution Concept — Coverage of linear utility functions.
+            - Limitation — Does not generally recover unsupported Pareto-optimal solutions.
+        - Nonlinear Utility Planning — Optimises utility functions not representable by weighted sums.
+            - Reference-Point Optimisation — Finds solutions close to a preferred target vector.
+            - Nonlinear Programming — Addresses objectives incompatible with standard Bellman-based optimisation.
+        - Lexicographic MDPs — Prioritise objectives according to an explicit ordering.
+            - Slack — Allows limited sacrifices in higher-priority objectives to improve lower-priority objectives.
+    - 7.2 Multi-Objective Reinforcement Learning Algorithms
+        - 7.2.1 Stateless/Bandit Algorithms
+            - Multi-Objective Multi-Armed Bandits — Select among alternatives with vector-valued rewards.
+            - Exploration–Exploitation Trade-off — Balance acquiring new information and exploiting known alternatives.
+            - Multi-Objective Regret — Measures losses associated with inferior decisions.
+            - Scalarisation-Based Bandits — Use scalar utility functions to rank arms.
+                - Linear UCB1 — Uses weighted linear objective combinations.
+                - Chebyshev UCB1 — Uses a nonlinear scalarisation.
+            - Pareto UCB1 — Uses Pareto dominance to guide arm selection.
+            - Pareto Knowledge Gradient — Uses information-gain-based exploration.
+            - Hierarchical Optimistic Optimisation (HOO) — Supports large or continuous sets of arms.
+            - Ranked Bandits — Produce rankings of alternatives.
+            - Pareto Contextual Zooming (PCZ) — Extends multi-objective bandits with contextual information.
+        - 7.2.2 Single-Policy Algorithms
+            - Learning Objective — Obtain one policy for a specified utility function.
+            - Value-Based Methods — Learn action-value estimates and derive policies from them.
+                - Scalarised Multi-Objective Q-Learning — Stores vector-valued Q-functions and uses scalarisation for action selection.
+                - Linear Scalarisation — Allows reduction to a conventional scalar-reward problem.
+                - Nonlinear Scalarisation — Represents more complex preferences but can introduce convergence difficulties.
+                - Augmented State — Includes information such as accumulated rewards when required.
+            - Policy Search Methods — Directly optimise policy parameters.
+                - Policy Gradient — Updates policy parameters using estimated gradients.
+                - Multi-Objective PPO — Extends Proximal Policy Optimisation to multi-objective utility.
+                - Multi-Objective A2C — Extends Advantage Actor-Critic to multi-objective utility.
+                - Generalised Gini Utility — Supports fairness-oriented optimisation.
+            - ESR-Specific Approaches — Optimise expected utility over individual returns.
+                - Expected Utility Policy Gradient (EUPG) — Optimises utility applied to complete episode returns.
+                - Distributional Monte Carlo Tree Search (DMCTS) — Models distributions over utilities of episode returns.
+        - 7.2.3 Multi-Policy Approaches
+            - Learning Objective — Obtain multiple policies representing different relevant trade-offs.
+            - Outer Loop Methods — Repeatedly execute a single-policy learning algorithm.
+                - Repeated Scalarised Runs — Solve a separate optimisation problem for each selected utility parameter setting.
+                    - Repeated Weighted Runs — Train independently for different linear weight vectors.
+                    - Nonlinear Scalarisation Runs — Repeat learning using different nonlinear utility settings.
+                - Naive Parameter Search — Evaluate a predefined or sampled set of utility parameters.
+                    - Limitation — Different parameters may repeatedly produce the same policy.
+                - Adaptive Parameter Search — Select new utility parameters based on previously obtained solutions.
+                    - Purpose — Reduce redundant training and improve solution coverage.
+                - Knowledge Reuse — Transfer information from previously learned policies.
+                    - Warm Starting — Initialise new learners using previously learned parameters.
+                - Single-Policy Subroutines — Provide the underlying learning procedure for each outer-loop iteration.
+                    - Q-Learning — Value-based single-policy optimisation.
+                    - Policy Search — Direct policy-level optimisation.
+                    - Natural Evolution Strategies (NES) — Evolutionary single-objective optimisation used in Section 9.3.
+            - Inner Loop Methods — Directly learn multiple policies within a shared algorithmic process.
+                - Set-Based Value Learning — Represent multiple objective-value vectors for each state-action pair.
+                    - Pareto Q-Learning (PQL) — Learns sets of Pareto-optimal action-value vectors.
+                    - PQ-Learning — Alternative set-based extension of Q-Learning.
+                    - Pareto Pruning — Removes dominated value vectors.
+                    - Pareto DQN — Extends set-based Pareto learning using deep networks.
+                - Preference-Conditioned Learning — Conditions learned representations on objective preferences.
+                    - Multi-Objective Fitted Q-Iteration (MOFQI) — Includes scalarisation weights in the input and learns across weight combinations.
+                    - Shared Value Representation — Approximates values for multiple preferences within one training process.
+                    - Preference-Conditioned Deep Networks — Represent preference-dependent behaviour through shared neural-network parameters; see Section 7.2.5.
+                - Multi-Objective Monte Carlo Tree Search — Uses search trees to explore alternative multi-objective outcomes.
+                    - Hypervolume-Based Selection — Selects branches according to hypervolume-related measures.
+                    - Pareto-Based Selection — Uses dominance-based measures to guide search.
+                - Model-Based MORL — Learns an environmental model and derives policies from that model.
+                    - Model Learning with CON-MODP — Combines a learned model with multi-objective dynamic programming.
+                    - Reward Occurrence Probability Vectors — Represent reward occurrence information for preference-dependent policy computation.
+                - Policy Search and Actor-Critic Methods — Optimise multiple policies at the policy level.
+                    - Continuous Policy Spaces — Support parameterised policies in continuous domains.
+                    - Direct Multi-Objective Policy Search — Optimises policies against multiple objectives.
+                    - Continuous Front Approximation — Represents an extended range of trade-offs rather than only isolated solutions.
+                - Population-Based Evolutionary Methods — Use multiple candidate policies to discover diverse trade-offs.
+                    - Policy Population — Individuals represent candidate solutions.
+                    - Multi-Objective Fitness — Evaluates candidates using several objective values.
+                    - Non-Dominance Ranking — Ranks candidates according to Pareto dominance.
+                    - Diversity Preservation — Encourages coverage of different objective-space regions.
+                    - Evolution Strategies — Optimise policy parameters or parameter distributions.
+                    - MONES — Multi-Objective Natural Evolution Strategies; see Section 9.2.
+                    - Hybrid Evolutionary Methods — Combine population search with additional learning mechanisms.
+                        - Local Hill-Climbing — Refines candidate solutions locally.
+                        - Policy Gradient — Improves candidate policies using gradient information.
+                        - Actor-Critic Learning — Combines policy optimisation with learned value estimates.
+        - 7.2.4 Interactive Approaches
+            - Preference Elicitation — Obtain user preference information during learning.
+            - A Priori Policy Selection — Specify preferences before learning.
+            - A Posteriori Policy Selection — Select policies after learning a solution set.
+            - Interactive Policy Selection — Refine preferences during the learning process.
+            - Q-Steering — Adapts behaviour towards a user-specified target in objective space.
+            - Interactive Thompson Sampling (ITS) — Learns about linear utility functions through preference queries.
+            - Gaussian-Process Utility Thompson Sampling (GUTS) — Uses Gaussian processes to model continuous utility functions.
+            - Human Feedback — Uses comparisons, approvals, corrections or demonstrations.
+            - Inverse Reinforcement Learning — Infers preferences from observed behaviour.
+        - 7.2.5 Scaling Up to High-Dimensional States
+            - Deep Multi-Objective Reinforcement Learning — Uses neural networks to approximate multi-objective values and policies.
+            - Function Approximation — Enables learning in large or continuous state and action spaces.
+            - Multiple-Network Approaches — Represent different preferences using separate networks.
+                - Multi-Objective DQN — Uses vector-valued action-value outputs.
+                - Network Weight Reuse — Transfers learned parameters between similar preferences.
+            - Single-Network Approaches — Use a shared representation across preferences.
+                - Dynamic Weights DQN (Abels et al., 2019) — Generalises across changing objective weights.
+                - Diverse Experience Replay — Reduces bias towards recently encountered preferences.
+                - Envelope Q-Learning (Yang et al., 2019) — Uses preference-conditioned value approximation and convex-envelope updates.
+            - Continuous-Action Deep MORL — Extends neural policy learning to continuous actions.
+                - Multi-Objective PPO with MAML — Learns a meta-policy that can be adapted to different preferences.
+                - Evolutionary Policy Gradient (Xu et al., 2020) — Combines evolutionary policy search with policy-gradient updates.
+                - Hierarchical DDPG — Combines reusable skills with preference-dependent policy learning.
+            - Nonlinear Deep MORL — Represents preference structures beyond linear scalarisation.
+                - Modular DQN — Combines objective-specific networks using a nonlinear action-selection mechanism.
+            - Partially Observable Deep MORL — Conditions networks on histories and preferences.
+                - Deep Conditioned Recurrent Actor-Critic — Uses recurrent representations for partially observable environments.
+            - Relationship to Other Method Families — Deep learning can be combined with outer loops, inner loops, population-based learning and policy search.
+        - 7.2.6 Multi-Agent Algorithms
+            - Multi-Objective Multi-Agent Decision Making (MOMADM) — Combines multiple decision-makers and multiple objectives.
+            - Figure 3: Multi-Agent Taxonomy — Classifies problems according to reward structures and utility functions.
+                - Team Rewards — Agents receive a shared reward representation.
+                - Individual Rewards — Agents receive separate rewards.
+                - Team Utility — Agents optimise a shared utility.
+                - Individual Utility — Agents may have distinct preferences.
+            - Cooperative Decision Making — Coordinates agents towards shared objectives.
+            - Individual Preferences — Different agents may evaluate outcomes differently.
+            - Equilibrium Concepts — Describe stable strategic solutions.
+            - Negotiation and Coordination — Select acceptable joint policies.
+            - Mechanism Design — Structures interactions to achieve desirable collective outcomes.
+- 8. Evaluating the Performance of Multi-Objective Decision Making Algorithms
+    - 8.1 Axiomatic-Based Evaluation Metrics
+        - 8.1.1 The Hypervolume Metric
+            - Hypervolume (HV) — Measures the objective-space volume dominated by an approximate solution set relative to a reference point.
+            - Reference Point — Defines the boundary used in hypervolume computation.
+            - Interpretation — Larger hypervolume generally indicates better dominated-space coverage.
+            - Limitation — Does not directly measure user utility and depends on objective scaling and reference-point selection.
+        - 8.1.2 Sparsity of Coverage Sets
+            - Sparsity — Measures gaps between discovered objective values.
+            - Diversity — Indicates how densely solutions cover the identified range.
+            - Interpretation — Lower sparsity generally indicates smaller gaps.
+            - Limitation — A densely clustered set may still fail to cover important parts of the true front.
+        - 8.1.3 The Epsilon-Metric
+            - Epsilon Indicator — Measures how closely one solution set approximates a reference front or another solution set.
+            - Additive Epsilon Indicator — Measures objective-wise additive deviations.
+            - Multiplicative Epsilon Indicator — Measures objective-wise multiplicative deviations.
+            - Reference Set — Provides a baseline for measuring approximation quality.
+            - Limitation — Interpretation depends on the indicator definition, objective scales and reference quality.
+        - 8.1.4 Metrics from Information Retrieval
+            - Coverage Ratio (CR) — Measures recovery of solutions from a known coverage set.
+            - Precision — Proportion of discovered solutions matching reference solutions.
+            - Recall — Proportion of reference solutions recovered.
+            - F-Score — Harmonic mean of precision and recall.
+            - Matching Threshold — Determines when estimated and reference value vectors count as equivalent.
+            - Limitations — Sensitive to threshold selection and does not directly represent utility or solution diversity.
+    - 8.2 Utility-Based Evaluation Metrics
+        - User-Oriented Evaluation — Measures the utility obtainable from learned policies rather than only geometric front properties.
+        - Expected Utility Metric (EUM) — Expected utility of the best available policy across a distribution of possible utility functions.
+            - Prior Distribution — Represents possible user preferences.
+            - Interpretation — Higher EUM indicates greater expected achievable user utility.
+            - Limitation — Requires a meaningful prior over utility functions.
+        - Maximal Utility Loss (MUL) — Measures the worst-case utility loss relative to an optimal or reference solution set.
+            - Reference Solution Set — Represents optimal solutions or a sufficiently accurate approximation.
+            - Interpretation — Lower MUL indicates better worst-case utility coverage.
+            - Limitation — Requires a suitable reference set and admissible utility-function class.
+        - Axiomatic versus Utility-Based Metrics — Geometric improvements do not necessarily correspond to equivalent improvements in user utility.
+    - 8.3 A Word of Caution Regarding Value Vector Approximation
+        - Estimated Value Vectors — Learned values may differ from actual expected returns.
+        - Estimation Variance — Random variation can distort policy evaluation.
+        - Estimation Bias — Systematic errors can produce misleading comparisons.
+        - Function Approximation Errors — Neural approximators may introduce further inaccuracies.
+        - Policy Selection Errors — Incorrect value estimates may cause users to select inferior policies.
+        - Independent Policy Evaluation — Evaluate extracted policies separately before presenting their value vectors to users.
+    - 8.4 Benchmark Problems for Multi-Objective Decision Making
+        - Benchmark Environments — Provide standardised problems for comparing algorithms.
+        - Discrete Benchmarks
+            - Deep Sea Treasure — Trade-off between treasure value and travel time.
+            - MO-Puddleworld — Navigation with conflicting objectives.
+            - Resource Gathering — Collect resources while managing competing objectives.
+            - Linked Rings — Studies trade-offs in recurring decision problems.
+            - Non-Recurrent Rings — Studies trade-offs in non-recurring decision settings.
+        - Continuous and High-Dimensional Benchmarks
+            - MO-Mountain-Car — Multi-objective control task.
+            - Mine Cart — Resource collection with continuous observations.
+            - Multi-Objective MuJoCo Tasks — Continuous robotic control benchmarks.
+        - Multi-Agent Benchmarks
+            - MO Beach Problem — Multi-objective coordination environment.
+        - Benchmark Properties — Number of objectives, observation space, action space and availability of a known Pareto front.
+        - Fair Comparison — Common experimental conditions support reproducible evaluation.
+- 9. An Illustrated Example
+    - 9.1 Setting
+        - Water Management Problem — Control the release of water from a reservoir.
+        - State — Current reservoir water level.
+        - Action — Amount of water released.
+        - Environmental Uncertainty — Water inflow varies.
+        - Conflicting Objectives
+            - Water Demand Satisfaction — Provide sufficient water downstream.
+            - Flood Prevention — Avoid excessive water accumulation.
+        - Problem Taxonomy
+            - Multiple Policies — Alternative management strategies are required.
+            - Unknown Utility Function — Exact stakeholder preferences are unavailable.
+            - Monotonically Increasing Utility — Better objective outcomes are preferred.
+            - Deterministic Policies — Randomised policy selection is not required in the chosen setting.
+        - Target Solution Concept — Approximate a Pareto Coverage Set of deterministic non-stationary policies.
+    - 9.2 Multi-Objective Natural Evolution Strategies
+        - MONES — Multi-objective evolutionary policy optimisation algorithm.
+        - Policy Representation — A parameterised feedforward neural network.
+        - Parameter Distribution — Gaussian distributions over policy parameters.
+        - Population Sampling — Generate candidate policies by sampling parameter distributions.
+        - Policy Evaluation — Execute candidate policies and estimate their return vectors.
+        - Non-Dominance Ranking — Evaluates Pareto-related solution quality.
+        - Crowding Distance — Encourages diverse trade-offs.
+        - Natural Gradient Update — Improves the parameter distribution according to the multi-objective indicator.
+        - Experimental Configuration
+            - Hidden Layer — 50 neurons.
+            - Training Iterations — 30 iterations.
+            - Population Size — 50 sampled policies per iteration.
+            - Policy Evaluation — 10 executions per sampled policy.
+        - Figure 5: Learned Returns — Illustrates the discovered objective-space distribution and non-dominated solutions.
+    - 9.3 Using Single-Objective Subroutines
+        - Natural Evolution Strategies (NES) — Single-objective evolutionary optimisation algorithm.
+        - Outer Loop — Repeatedly train NES for different utility functions.
+        - Linear Scalarisation — Uses uniformly sampled objective weights.
+        - Experimental Comparison — 30 independently trained NES instances versus one trained MONES instance.
+        - Figure 6: NES versus MONES — Compares discovered return vectors.
+            - NES Results — Many policies concentrate in similar objective-space regions.
+            - MONES Results — Produces a more diverse distribution of return vectors.
+            - Training Effort — The reported MONES setup requires fewer separate optimisation runs and environment interactions.
+    - 9.4 Comparing Evaluation Metrics
+        - Hypervolume — Evaluates geometric coverage during MONES training.
+        - Expected Utility Metric — Evaluates expected utility under the selected prior over linear preferences.
+        - Figure 7: Training Progress — Compares both metrics over training iterations.
+        - Convergence — The reported metrics stabilise after approximately 15 iterations.
+        - Metric Interpretation — Changes in hypervolume do not necessarily correspond proportionally to changes in user utility.
+        - Experimental Conclusion — Dedicated multi-objective optimisation produces more diverse solutions than repeated scalarised NES runs in this example.
+- 10. Conclusion, Challenges and Open Questions
+    - 10.1 Lack of Multi-Objective Datasets and Benchmarks
+        - Data Availability — Relevant multi-objective datasets may be inaccessible.
+        - Data Heterogeneity — Objectives may require information from different sources.
+        - Data Correlation — Different data sources may not be sufficiently aligned.
+        - Benchmark Limitations — Existing benchmarks may lack real-world complexity.
+        - Future Direction — Develop and share more realistic multi-objective datasets, environments and baselines.
+    - 10.2 Many-Objective Problems
+        - Many-Objective Optimisation — Addresses problems with approximately four or more objectives.
+        - Scalability — Increasing objective counts complicates solution-set discovery and representation.
+        - Preference Elicitation — Identifying preferences becomes more demanding.
+        - Dimensionality Reduction — Maps objectives to lower-dimensional representations.
+        - Future Direction — Develop scalable planning and reinforcement learning algorithms for many objectives.
+    - 10.3 Multi-Agent Problems
+        - Multiple Decision-Makers — Agents may have different preferences and objectives.
+        - Coordination Complexity — Joint decisions introduce additional challenges.
+        - Negotiation — Select mutually acceptable solutions.
+        - Equilibrium Analysis — Study how utility functions and SER/ESR affect equilibria.
+        - Benchmark Development — Provide suitable environments for multi-objective multi-agent evaluation.
+    - 10.4 Dynamically Identifying and Adding Objectives
+        - Objective Revision — Modify existing objectives after discovering limitations.
+        - Objective Addition — Introduce previously unmodelled objectives.
+        - Knowledge Retention — Preserve useful information from previous learning.
+        - Experience Archives — Reuse prior experience to support learning under modified objectives.
+        - Adaptive Agents — Reduce relearning effort when the objective specification changes.
+    - 10.5 Closing Remarks
+        - Central Message — Multi-objective approaches are essential when scalar reward formulations inadequately represent real decision-making requirements.
+        - Utility-Based Design — User preferences and admissible policies determine appropriate solution concepts.
+        - Algorithm Selection — Learning and planning methods must match the required solution concept.
+        - Practical Evaluation — Evaluate both objective-space quality and achievable user utility.
+        - Future Research — Improve scalability, benchmarks, adaptability and real-world applicability.
